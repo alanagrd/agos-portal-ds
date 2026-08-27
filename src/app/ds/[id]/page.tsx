@@ -216,6 +216,20 @@ export default function DSDetalhePage({ params }: { params: { id: string } }) {
     setEmailTeste('')
   }
 
+  const retornarAprovadaParaAlteracao = async () => {
+    if (!ds) return
+    if (!confirm('A DS voltará para "Alteração solicitada", possibilitando envio de um novo PDF e reenvio para aprovação. Confirma?')) return
+    await supabase.from('descricoes_servico').update({ status: 'Alteração solicitada' }).eq('id', ds.id)
+    await supabase.from('historico_acoes').insert({
+      ds_id: ds.id,
+      acao: `DS retornada para alteração solicitada após aprovação, por ${nomeCompleto}.`,
+      autor: nomeCompleto,
+      autor_email: userEmail,
+      tipo: 'sistema',
+    })
+    loadDS()
+  }
+
   const enviarNovamenteParaAnaliseSemPDF = async () => {
     if (!ds) return
     if (!confirm('A alteração solicitada não será mais necessária e a DS retornará para análise interna sem um PDF novo. Confirma?')) return
@@ -645,8 +659,16 @@ export default function DSDetalhePage({ params }: { params: { id: string } }) {
               )}
 
               {ds.status === 'Aprovada' && (
-                <div className="mt-4 bg-green-50 rounded-lg p-3 text-sm text-green-700 font-medium text-center">
-                  ✓ DS aprovada pelo cliente
+                <div className="mt-4 flex flex-col gap-2">
+                  <div className="bg-green-50 rounded-lg p-3 text-sm text-green-700 font-medium text-center">
+                    ✓ DS aprovada pelo cliente
+                  </div>
+                  <button
+                    onClick={retornarAprovadaParaAlteracao}
+                    className="self-start text-xs text-gray-500 border border-gray-200 hover:bg-gray-50 font-medium px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    ↩ Retornar para alteração solicitada
+                  </button>
                 </div>
               )}
             </div>
