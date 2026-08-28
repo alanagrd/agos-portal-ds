@@ -359,10 +359,10 @@ export default function AprovarPage({ params }: { params: { token: string } }) {
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
             <h2 className="text-base font-bold text-[#1C1C1E] mb-3">Confirmar aprovação</h2>
             <p className="text-sm text-gray-600 leading-relaxed mb-6">
-              Você está aprovando a Descrição de Serviços de <strong>{ds.obra?.nome}</strong> referente
-              a <strong>{ds.mes_referencia}</strong> em nome do responsável da obra. Esta ação é final e
-              não pode ser desfeita pelo sistema. Confirma que você é o responsável pela obra e está de
-              acordo com o conteúdo do PDF?
+              {autorNome ? <><strong>{autorNome}</strong>, você está </> : 'Você está '}
+              aprovando a Descrição de Serviços de <strong>{ds.obra?.nome}</strong> referente
+              a <strong>{ds.mes_referencia}</strong>. Esta ação é final e não pode ser desfeita
+              pelo sistema. Confirma que está de acordo com o conteúdo do PDF?
             </p>
             <div className="flex gap-3">
               <button
