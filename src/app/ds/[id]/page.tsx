@@ -26,6 +26,7 @@ export default function DSDetalhePage({ params }: { params: { id: string } }) {
   const [testando, setTestando] = useState(false)
   const [emailTeste, setEmailTeste] = useState('')
   const [enviandoSemPDF, setEnviandoSemPDF] = useState(false)
+  const [reenviarAprovacaoSemPDF, setReenviarAprovacaoSemPDF] = useState(false)
 
   const router = useRouter()
   const supabase = createClient()
@@ -251,6 +252,41 @@ export default function DSDetalhePage({ params }: { params: { id: string } }) {
       tipo: 'sistema',
     })
     setEnviandoSemPDF(false)
+    loadDS()
+  }
+
+  const enviarParaAprovacaoSemNovoPDF = async () => {
+    if (!ds) return
+    if (!confirm('A alteração solicitada não será necessária e a DS retornará direto para aprovação da obra, reenviando o email. Confirma?')) return
+    setReenviarAprovacaoSemPDF(true)
+    const { error } = await supabase
+      .from('descricoes_servico')
+      .update({ status: 'Aguardando aprovação da obra' })
+      .eq('id', ds.id)
+    if (error) {
+      alert('Não foi possível atualizar o status. Tente novamente.')
+      setReenviarAprovacaoSemPDF(false)
+      return
+    }
+    const destinatarios = await garantirDestinatarios(ds.id)
+    await supabase.from('historico_acoes').insert({
+      ds_id: ds.id,
+      acao: `DS retornada para aprovação da obra por ${nomeCompleto}, sem novo PDF. Link reenviado para ${destinatarios.length} destinatário(s).`,
+      autor: nomeCompleto,
+      autor_email: userEmail,
+      tipo: 'sistema',
+    })
+    fetch('/api/email/aprovacao', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        destinatarios,
+        obraNome: ds.obra?.nome,
+        tipoDS: ds.tipo,
+        mesReferencia: ds.mes_referencia,
+      }),
+    }).catch(err => console.error('[enviarParaAprovacaoSemNovoPDF]', err))
+    setReenviarAprovacaoSemPDF(false)
     loadDS()
   }
 
@@ -561,15 +597,24 @@ export default function DSDetalhePage({ params }: { params: { id: string } }) {
                       <div className="mb-3 bg-orange-50 rounded-lg p-3 text-sm text-[#E87722]">
                         Alteração solicitada. Envie o PDF corrigido acima para retornar automaticamente para análise interna. Você pode incluir novas alterações abaixo enquanto isso.
                       </div>
-                      {todasAlteracoes[todasAlteracoes.length - 1]?.tipo === 'interno' && (
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {todasAlteracoes[todasAlteracoes.length - 1]?.tipo === 'interno' && (
+                          <button
+                            onClick={enviarNovamenteParaAnaliseSemPDF}
+                            disabled={enviandoSemPDF}
+                            className="text-xs text-gray-500 border border-gray-200 hover:bg-gray-50 font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
+                          >
+                            {enviandoSemPDF ? 'Enviando...' : '↻ Enviar para análise interna (sem novo PDF)'}
+                          </button>
+                        )}
                         <button
-                          onClick={enviarNovamenteParaAnaliseSemPDF}
-                          disabled={enviandoSemPDF}
-                          className="mb-3 self-start text-xs text-gray-500 border border-gray-200 hover:bg-gray-50 font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
+                          onClick={enviarParaAprovacaoSemNovoPDF}
+                          disabled={reenviarAprovacaoSemPDF}
+                          className="text-xs text-gray-500 border border-gray-200 hover:bg-gray-50 font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
                         >
-                          {enviandoSemPDF ? 'Enviando...' : '↻ Enviar novamente para análise interna (sem novo PDF)'}
+                          {reenviarAprovacaoSemPDF ? 'Enviando...' : '↗ Enviar para aprovação da obra (sem novo PDF)'}
                         </button>
-                      )}
+                      </div>
                     </>
                   )}
                   <p className="text-xs font-semibold text-gray-500 mb-2">Solicitar alteração por funcionário</p>
