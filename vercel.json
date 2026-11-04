@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/cron/lembrete-aprovacao", "schedule": "0 12 * * *" }
+    { "path": "/api/cron/lembrete-aprovacao", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/monitor-uso", "schedule": "0 9 * * *" }
   ]
 }

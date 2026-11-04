@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [apenasNaoAprovadas, setApenasNaoAprovadas] = useState(false)
   const [filtrosTipo, setFiltrosTipo] = useState<Set<TipoDS>>(new Set())
   const [tipoDropdownAberto, setTipoDropdownAberto] = useState(false)
+  const [buscaTexto, setBuscaTexto] = useState('')
   const tipoDropdownRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const supabase = createClient()
@@ -156,11 +157,18 @@ export default function DashboardPage() {
     return matchObra && matchCompetencia
   })
 
+  const busca = buscaTexto.toLowerCase().trim()
   const dsFiltradas = dsDoPeriodo.filter(ds => {
     const matchStatus = filtroStatus === 'todos' || ds.status === filtroStatus
     const matchTipo = filtrosTipo.size === 0 || filtrosTipo.has(ds.tipo as TipoDS)
     const matchNaoAprovada = !apenasNaoAprovadas || ds.status !== 'Aprovada'
-    return matchStatus && matchTipo && matchNaoAprovada
+    const matchBusca = !busca || [
+      ds.numero_ds?.toString(),
+      ds.obra?.nome,
+      ds.obra?.codigo_cliente,
+      ds.obra?.cliente,
+    ].some(v => v?.toLowerCase().includes(busca))
+    return matchStatus && matchTipo && matchNaoAprovada && matchBusca
   })
 
   const dsGeradasVisiveis = dsFiltradas.filter(ds => ds.status === 'Gerada')
@@ -217,6 +225,24 @@ export default function DashboardPage() {
         {/* Filtros + botão nova DS */}
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex gap-2 flex-wrap">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+              <input
+                type="text"
+                value={buscaTexto}
+                onChange={e => { setBuscaTexto(e.target.value); setSelecionadas(new Set()) }}
+                placeholder="Buscar por nº DS, obra ou cliente..."
+                className="border border-gray-200 rounded-lg pl-8 pr-3 py-2 text-sm text-gray-700 bg-white w-64 focus:outline-none focus:ring-2 focus:ring-[#8BAB3E]"
+              />
+              {buscaTexto && (
+                <button
+                  onClick={() => { setBuscaTexto(''); setSelecionadas(new Set()) }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
             <select
               value={filtroCompetencia}
               onChange={e => { setFiltroCompetencia(e.target.value); setSelecionadas(new Set()) }}
