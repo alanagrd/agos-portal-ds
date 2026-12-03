@@ -8,6 +8,50 @@ import Header from '@/components/layout/Header'
 import { createClient } from '@/lib/supabase/client'
 import { Obra } from '@/types'
 
+function EmailsNF({
+  emails,
+  onChange,
+}: {
+  emails: string[]
+  onChange: (emails: string[]) => void
+}) {
+  const atualizar = (i: number, val: string) => {
+    const novo = [...emails]
+    novo[i] = val
+    onChange(novo)
+  }
+  const adicionar = () => onChange([...emails, ''])
+  const remover = (i: number) => onChange(emails.filter((_, idx) => idx !== i))
+
+  return (
+    <div className="space-y-2">
+      {emails.map((email, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input
+            value={email}
+            onChange={e => atualizar(i, e.target.value)}
+            placeholder={`nf${i + 1}@empresa.com.br`}
+            type="email"
+            className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#8BAB3E]"
+          />
+          <button
+            onClick={() => remover(i)}
+            className="w-8 h-8 flex items-center justify-center text-gray-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button
+        onClick={adicionar}
+        className="text-xs text-[#8BAB3E] hover:underline font-medium"
+      >
+        + Adicionar e-mail para NF
+      </button>
+    </div>
+  )
+}
+
 function EmailsCopia({
   emails,
   onChange,
@@ -64,6 +108,8 @@ export default function ObrasPage() {
   const [respNome, setRespNome] = useState('')
   const [respEmail, setRespEmail] = useState('')
   const [emailsCopia, setEmailsCopia] = useState<string[]>([])
+  const [notificarNF, setNotificarNF] = useState(false)
+  const [emailsNF, setEmailsNF] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   // Edição
@@ -74,6 +120,8 @@ export default function ObrasPage() {
   const [editRespNome, setEditRespNome] = useState('')
   const [editRespEmail, setEditRespEmail] = useState('')
   const [editEmailsCopia, setEditEmailsCopia] = useState<string[]>([])
+  const [editNotificarNF, setEditNotificarNF] = useState(false)
+  const [editEmailsNF, setEditEmailsNF] = useState<string[]>([])
   const [savingEdit, setSavingEdit] = useState(false)
 
   // Exclusão
@@ -101,8 +149,11 @@ export default function ObrasPage() {
       responsavel_nome: respNome,
       responsavel_email: respEmail,
       emails_copia: emailsCopia.filter(e => e.trim()),
+      notificar_nf: notificarNF,
+      emails_nf: emailsNF.filter(e => e.trim()),
     })
-    setNome(''); setCliente(''); setCodigoCliente(''); setRespNome(''); setRespEmail(''); setEmailsCopia([])
+    setNome(''); setCliente(''); setCodigoCliente(''); setRespNome(''); setRespEmail('')
+    setEmailsCopia([]); setNotificarNF(false); setEmailsNF([])
     setShowForm(false)
     setSaving(false)
     loadObras()
@@ -116,6 +167,8 @@ export default function ObrasPage() {
     setEditRespNome(obra.responsavel_nome)
     setEditRespEmail(obra.responsavel_email)
     setEditEmailsCopia(obra.emails_copia || [])
+    setEditNotificarNF(obra.notificar_nf || false)
+    setEditEmailsNF(obra.emails_nf || [])
   }
 
   const salvarEdicao = async () => {
@@ -128,6 +181,8 @@ export default function ObrasPage() {
       responsavel_nome: editRespNome,
       responsavel_email: editRespEmail,
       emails_copia: editEmailsCopia.filter(e => e.trim()),
+      notificar_nf: editNotificarNF,
+      emails_nf: editEmailsNF.filter(e => e.trim()),
     }).eq('id', editando.id)
     setSavingEdit(false)
     setEditando(null)
@@ -206,6 +261,23 @@ export default function ObrasPage() {
               <label className="block text-xs font-medium text-gray-600 mb-2">E-mails em cópia</label>
               <EmailsCopia emails={emailsCopia} onChange={setEmailsCopia} />
             </div>
+            <div className="mb-4 border border-gray-100 rounded-lg p-3 bg-gray-50">
+              <label className="flex items-center gap-2 cursor-pointer select-none mb-2">
+                <input
+                  type="checkbox"
+                  checked={notificarNF}
+                  onChange={e => setNotificarNF(e.target.checked)}
+                  className="w-4 h-4 accent-[#8BAB3E]"
+                />
+                <span className="text-xs font-medium text-gray-700">Notificar sobre Nota Fiscal ao aprovar DS</span>
+              </label>
+              {notificarNF && (
+                <div>
+                  <p className="text-xs text-gray-500 mb-2">E-mails que receberão o aviso de NF:</p>
+                  <EmailsNF emails={emailsNF} onChange={setEmailsNF} />
+                </div>
+              )}
+            </div>
             <div className="flex gap-2">
               <button onClick={salvarObra} disabled={saving || !nome || !cliente || !respNome || !respEmail}
                 className="bg-[#8BAB3E] hover:bg-[#7a9a35] disabled:bg-gray-200 disabled:text-gray-400 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
@@ -235,9 +307,26 @@ export default function ObrasPage() {
                   </div>
                 ))}
               </div>
-              <div className="mb-5">
+              <div className="mb-4">
                 <label className="block text-xs font-medium text-gray-600 mb-2">E-mails em cópia</label>
                 <EmailsCopia emails={editEmailsCopia} onChange={setEditEmailsCopia} />
+              </div>
+              <div className="mb-5 border border-gray-100 rounded-lg p-3 bg-gray-50">
+                <label className="flex items-center gap-2 cursor-pointer select-none mb-2">
+                  <input
+                    type="checkbox"
+                    checked={editNotificarNF}
+                    onChange={e => setEditNotificarNF(e.target.checked)}
+                    className="w-4 h-4 accent-[#8BAB3E]"
+                  />
+                  <span className="text-xs font-medium text-gray-700">Notificar sobre Nota Fiscal ao aprovar DS</span>
+                </label>
+                {editNotificarNF && (
+                  <div>
+                    <p className="text-xs text-gray-500 mb-2">E-mails que receberão o aviso de NF:</p>
+                    <EmailsNF emails={editEmailsNF} onChange={setEditEmailsNF} />
+                  </div>
+                )}
               </div>
               <div className="flex gap-2">
                 <button onClick={salvarEdicao} disabled={savingEdit || !editNome || !editCliente || !editRespNome || !editRespEmail}

@@ -45,6 +45,14 @@ function button(label: string, href: string): string {
 </table>`
 }
 
+const PRAZO_APROVACAO = `
+  <div style="margin:24px 0;background-color:#fef3c7;border-left:3px solid #d97706;padding:12px 16px;border-radius:0 6px 6px 0;">
+    <p style="margin:0 0 4px;font-size:13px;font-weight:600;color:#92400e;">Prazo limite: dia 2 de cada mês</p>
+    <p style="margin:0;font-size:13px;color:#92400e;">
+      Após essa data não será mais possível solicitar alterações, e as DSs serão consideradas aprovadas automaticamente.
+    </p>
+  </div>`
+
 export function templateAprovacao({
   obraNome,
   responsavelNome,
@@ -69,7 +77,8 @@ export function templateAprovacao({
       Clique no botão abaixo para visualizar o PDF e aprovar ou solicitar alterações.
     </p>
     ${button('Visualizar e aprovar DS', link)}
-    <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;">
+    ${PRAZO_APROVACAO}
+    <p style="margin:0;font-size:12px;color:#9ca3af;">
       Se você não estava esperando este e-mail, pode ignorá-lo com segurança.
     </p>
   `, `DS ${mesReferencia} — ${obraNome}`)
@@ -158,7 +167,8 @@ export function templateLembretePendente({
       Por favor, acesse o link abaixo para visualizar o PDF e aprovar ou solicitar alterações.
     </p>
     ${button('Visualizar e aprovar DS', link)}
-    <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;">
+    ${PRAZO_APROVACAO}
+    <p style="margin:0;font-size:12px;color:#9ca3af;">
       Se você já tomou uma ação recentemente, desconsidere este aviso.
     </p>
   `, `Lembrete DS — ${obraNome} · ${mesReferencia}`)
@@ -188,6 +198,38 @@ export function templateCodigoVerificacao({ codigo }: { codigo: string }) {
 
   return {
     subject: `${codigo} é seu código de verificação — AGOS Portal do Cliente`,
+    html,
+  }
+}
+
+export function templateNFAprovada({
+  obraNome,
+  mesReferencia,
+  numerods,
+  dsLink,
+}: {
+  obraNome: string
+  mesReferencia: string
+  numerods: string | null
+  dsLink: string
+}) {
+  const dsLabel = numerods ? `DS nº ${numerods}` : 'DS'
+  const html = wrapper(`
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;">
+      A <strong>${dsLabel}</strong> referente à obra <strong>${obraNome}</strong> —
+      competência <strong>${mesReferencia}</strong> foi <strong>aprovada pela obra</strong>.
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;color:#374151;">
+      Por favor, emita e envie a Nota Fiscal correspondente.
+    </p>
+    ${button('Abrir DS no portal', dsLink)}
+    <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;">
+      Este é um aviso automático gerado pelo Portal DS.
+    </p>
+  `, `NF necessária — ${obraNome} · ${mesReferencia}`)
+
+  return {
+    subject: `Emitir NF — ${dsLabel} aprovada · ${obraNome} · ${mesReferencia}`,
     html,
   }
 }

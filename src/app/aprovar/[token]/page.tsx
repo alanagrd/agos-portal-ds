@@ -130,6 +130,21 @@ export default function AprovarPage({ params }: { params: { token: string } }) {
       }).catch(err => console.error('[email/obra-aprovou]', err))
     }).catch(err => console.error('[buscarAdminEmail]', err))
 
+    if (ds.obra?.notificar_nf && ds.obra.emails_nf?.length) {
+      const dsLink = `${window.location.origin}/ds/${ds.id}`
+      fetch('/api/email/nf-aprovada', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emailsNF: ds.obra.emails_nf,
+          obraNome: ds.obra.nome,
+          mesReferencia: ds.mes_referencia,
+          numerods: ds.numero_ds,
+          dsLink,
+        }),
+      }).catch(err => console.error('[email/nf-aprovada]', err))
+    }
+
     setConcluido('aprovada')
     setAcao(null)
   }

@@ -19,6 +19,8 @@ export interface Obra {
   responsavel_nome: string;
   responsavel_email: string;
   emails_copia: string[];
+  notificar_nf: boolean;
+  emails_nf: string[];
   ativa: boolean;
   criado_em: string;
 }
