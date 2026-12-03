@@ -85,12 +85,19 @@ export default function ClienteEntrarPage() {
             </button>
           </div>
 
-          <p className="text-center text-xs text-gray-400 mt-6">
-            Primeiro acesso?{' '}
-            <Link href="/cliente/criar-conta" className="text-[#8BAB3E] hover:underline font-medium">
-              Criar conta
-            </Link>
-          </p>
+          <div className="text-center mt-6 space-y-2">
+            <p className="text-xs text-gray-400">
+              <Link href="/cliente/esqueci-senha" className="text-[#8BAB3E] hover:underline font-medium">
+                Esqueceu a senha?
+              </Link>
+            </p>
+            <p className="text-xs text-gray-400">
+              Primeiro acesso?{' '}
+              <Link href="/cliente/criar-conta" className="text-[#8BAB3E] hover:underline font-medium">
+                Criar conta
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>
