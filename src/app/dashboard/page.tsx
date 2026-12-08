@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import JSZip from 'jszip'
 import { createClient } from '@/lib/supabase/client'
 import Header from '@/components/layout/Header'
 import { DescricaoServico, StatusDS, TipoDS } from '@/types'
@@ -25,6 +26,8 @@ export default function DashboardPage() {
   const [filtrosTipo, setFiltrosTipo] = useState<Set<TipoDS>>(new Set())
   const [tipoDropdownAberto, setTipoDropdownAberto] = useState(false)
   const [buscaTexto, setBuscaTexto] = useState('')
+  const [baixandoZip, setBaixandoZip] = useState(false)
+  const [progressoZip, setProgressoZip] = useState('')
   const tipoDropdownRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const supabase = createClient()
@@ -172,14 +175,98 @@ export default function DashboardPage() {
   })
 
   const dsGeradasVisiveis = dsFiltradas.filter(ds => ds.status === 'Gerada')
-  const todasSelecionadas = dsGeradasVisiveis.length > 0 && dsGeradasVisiveis.every(ds => selecionadas.has(ds.id))
+  const todasSelecionadas = dsFiltradas.length > 0 && dsFiltradas.every(ds => selecionadas.has(ds.id))
 
   const toggleSelecionarTodas = () => {
     if (todasSelecionadas) {
       setSelecionadas(new Set())
     } else {
-      setSelecionadas(new Set(dsGeradasVisiveis.map(ds => ds.id)))
+      setSelecionadas(new Set(dsFiltradas.map(ds => ds.id)))
     }
+  }
+
+  const nomeArquivo = (ds: DescricaoServico, versao: number) => {
+    const partes = [
+      ds.obra?.codigo_cliente,
+      ds.obra?.nome?.replace(/[/\\?%*:|"<>]/g, '-'),
+      ds.mes_referencia?.replace('/', '-'),
+      ds.numero_ds ? `DS${ds.numero_ds}` : null,
+      `v${versao}`,
+    ].filter(Boolean)
+    return `${partes.join('_')}.pdf`
+  }
+
+  const baixarUmaDS = async (ds: DescricaoServico) => {
+    const { data: versao } = await supabase
+      .from('versoes_pdf')
+      .select('storage_path, numero_versao')
+      .eq('ds_id', ds.id)
+      .order('numero_versao', { ascending: false })
+      .limit(1)
+      .single()
+
+    if (!versao) { alert('Nenhum PDF encontrado para esta DS.'); return }
+
+    const { data: urlData } = supabase.storage.from('ds-pdfs').getPublicUrl(versao.storage_path)
+    const a = document.createElement('a')
+    a.href = urlData.publicUrl
+    a.download = nomeArquivo(ds, versao.numero_versao)
+    a.target = '_blank'
+    a.click()
+  }
+
+  const baixarZip = async (ids: string[]) => {
+    if (!ids.length) return
+    setBaixandoZip(true)
+    setProgressoZip('Buscando PDFs...')
+
+    const zip = new JSZip()
+    let ok = 0
+
+    for (let i = 0; i < ids.length; i++) {
+      const ds = dsFiltradas.find(d => d.id === ids[i])
+      if (!ds) continue
+
+      setProgressoZip(`Baixando ${i + 1} de ${ids.length}...`)
+
+      const { data: versao } = await supabase
+        .from('versoes_pdf')
+        .select('storage_path, numero_versao')
+        .eq('ds_id', ds.id)
+        .order('numero_versao', { ascending: false })
+        .limit(1)
+        .single()
+
+      if (!versao) continue
+
+      try {
+        const { data: urlData } = supabase.storage.from('ds-pdfs').getPublicUrl(versao.storage_path)
+        const resp = await fetch(urlData.publicUrl)
+        if (!resp.ok) continue
+        const blob = await resp.blob()
+        zip.file(nomeArquivo(ds, versao.numero_versao), blob)
+        ok++
+      } catch { continue }
+    }
+
+    if (ok === 0) {
+      alert('Nenhum PDF encontrado para download.')
+      setBaixandoZip(false)
+      setProgressoZip('')
+      return
+    }
+
+    setProgressoZip('Compactando...')
+    const blob = await zip.generateAsync({ type: 'blob' })
+    const label = filtroCompetencia !== 'todas' ? filtroCompetencia.replace('/', '-') : 'DSs'
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `AGOS_${label}_${ok}DSs.zip`
+    a.click()
+    URL.revokeObjectURL(a.href)
+
+    setBaixandoZip(false)
+    setProgressoZip('')
   }
 
   const contagem = (status: StatusDS) => dsDoPeriodo.filter(d => d.status === status).length
@@ -334,7 +421,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Barra de seleção em massa */}
-        {dsGeradasVisiveis.length > 0 && (
+        {dsFiltradas.length > 0 && (
           <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-4 py-3 mb-3 gap-3 flex-wrap">
             <label
               className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer select-none"
@@ -348,20 +435,27 @@ export default function DashboardPage() {
               />
               {todasSelecionadas
                 ? 'Desmarcar todas'
-                : `Selecionar todas as geradas (${dsGeradasVisiveis.length})`}
+                : `Selecionar todas (${dsFiltradas.length})`}
             </label>
 
             {selecionadas.size > 0 && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-sm font-medium text-gray-700">
                   {selecionadas.size} selecionada{selecionadas.size > 1 ? 's' : ''}
                 </span>
                 <button
                   onClick={enviarSelecionadasParaAnaliseInterna}
-                  disabled={enviandoEmMassa}
+                  disabled={enviandoEmMassa || baixandoZip}
                   className="bg-[#8BAB3E] hover:bg-[#7a9a35] disabled:bg-gray-200 disabled:text-gray-400 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors"
                 >
                   {enviandoEmMassa ? 'Enviando...' : 'Enviar para análise interna'}
+                </button>
+                <button
+                  onClick={() => baixarZip(Array.from(selecionadas))}
+                  disabled={baixandoZip || enviandoEmMassa}
+                  className="border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  {baixandoZip ? progressoZip : `↓ Baixar PDF${selecionadas.size > 1 ? 's (.zip)' : ''}`}
                 </button>
                 <button
                   onClick={() => setSelecionadas(new Set())}
@@ -392,18 +486,14 @@ export default function DashboardPage() {
                   ds.status === 'Alteração solicitada' ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100'
                 }`}
               >
-                {/* Checkbox — só para Geradas */}
-                {ds.status === 'Gerada' ? (
-                  <input
-                    type="checkbox"
-                    checked={selecionadas.has(ds.id)}
-                    onChange={e => { e.stopPropagation(); toggleSelecionada(ds.id) }}
-                    onClick={e => e.stopPropagation()}
-                    className="w-4 h-4 accent-[#8BAB3E] flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-4 flex-shrink-0" />
-                )}
+                {/* Checkbox */}
+                <input
+                  type="checkbox"
+                  checked={selecionadas.has(ds.id)}
+                  onChange={e => { e.stopPropagation(); toggleSelecionada(ds.id) }}
+                  onClick={e => e.stopPropagation()}
+                  className="w-4 h-4 accent-[#8BAB3E] flex-shrink-0"
+                />
 
                 {/* Informações da DS */}
                 <div className="flex-1 min-w-0">
@@ -442,6 +532,13 @@ export default function DashboardPage() {
                       ✓
                     </button>
                   )}
+                  <button
+                    onClick={e => { e.stopPropagation(); baixarUmaDS(ds) }}
+                    title="Baixar PDF"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-300 hover:text-blue-500 hover:bg-blue-50 transition-colors"
+                  >
+                    ↓
+                  </button>
                   <button
                     onClick={e => { e.stopPropagation(); excluirDS(ds) }}
                     disabled={processando === ds.id}
