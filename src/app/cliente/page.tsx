@@ -159,9 +159,9 @@ export default function ClientePage() {
     return true
   })
 
-  const total = dsList.length
-  const aprovadas = dsList.filter(d => d.status === 'Aprovada').length
-  const aguardando = dsList.filter(d => d.status === 'Aguardando aprovação da obra').length
+  const total = dsFiltradas.length
+  const aprovadas = dsFiltradas.filter(d => d.status === 'Aprovada').length
+  const aguardando = dsFiltradas.filter(d => d.status === 'Aguardando aprovação da obra').length
 
   if (loading) {
     return (
