@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import JSZip from 'jszip'
 import { createClient } from '@/lib/supabase/client'
 import HeaderCliente from '@/components/layout/HeaderCliente'
 import { DescricaoServico, StatusDS, TipoDS } from '@/types'
@@ -27,6 +28,9 @@ export default function ClientePage() {
   const [comentarioModal, setComentarioModal] = useState('')
   const [processandoModal, setProcessandoModal] = useState(false)
   const [erroModal, setErroModal] = useState<string | null>(null)
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set())
+  const [baixandoZip, setBaixandoZip] = useState(false)
+  const [progressoZip, setProgressoZip] = useState('')
   const tipoDropdownRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const supabase = createClient()
@@ -159,6 +163,106 @@ export default function ClientePage() {
     return true
   })
 
+  const todasSelecionadas = dsFiltradas.length > 0 && dsFiltradas.every(ds => selecionadas.has(ds.id))
+
+  const toggleSelecionada = (id: string) => {
+    setSelecionadas(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelecionarTodas = () => {
+    if (todasSelecionadas) setSelecionadas(new Set())
+    else setSelecionadas(new Set(dsFiltradas.map(ds => ds.id)))
+  }
+
+  const nomeArquivo = (ds: DescricaoServico, versao: number) => {
+    const partes = [
+      ds.obra?.codigo_cliente,
+      ds.obra?.nome?.replace(/[/\\?%*:|"<>]/g, '-'),
+      ds.mes_referencia?.replace('/', '-'),
+      ds.numero_ds ? `DS${ds.numero_ds}` : null,
+      `v${versao}`,
+    ].filter(Boolean)
+    return `${partes.join('_')}.pdf`
+  }
+
+  const baixarUmaDS = async (ds: DescricaoServico) => {
+    const { data: versao } = await supabase
+      .from('versoes_pdf')
+      .select('storage_path, numero_versao')
+      .eq('ds_id', ds.id)
+      .order('numero_versao', { ascending: false })
+      .limit(1)
+      .single()
+
+    if (!versao) { alert('Nenhum PDF encontrado para esta DS.'); return }
+
+    const { data: urlData } = supabase.storage.from('ds-pdfs').getPublicUrl(versao.storage_path)
+    const a = document.createElement('a')
+    a.href = urlData.publicUrl
+    a.download = nomeArquivo(ds, versao.numero_versao)
+    a.target = '_blank'
+    a.click()
+  }
+
+  const baixarZip = async (ids: string[]) => {
+    if (!ids.length) return
+    setBaixandoZip(true)
+    setProgressoZip('Buscando PDFs...')
+
+    const zip = new JSZip()
+    let ok = 0
+
+    for (let i = 0; i < ids.length; i++) {
+      const ds = dsFiltradas.find(d => d.id === ids[i])
+      if (!ds) continue
+
+      setProgressoZip(`Baixando ${i + 1} de ${ids.length}...`)
+
+      const { data: versao } = await supabase
+        .from('versoes_pdf')
+        .select('storage_path, numero_versao')
+        .eq('ds_id', ds.id)
+        .order('numero_versao', { ascending: false })
+        .limit(1)
+        .single()
+
+      if (!versao) continue
+
+      try {
+        const { data: urlData } = supabase.storage.from('ds-pdfs').getPublicUrl(versao.storage_path)
+        const resp = await fetch(urlData.publicUrl)
+        if (!resp.ok) continue
+        const blob = await resp.blob()
+        zip.file(nomeArquivo(ds, versao.numero_versao), blob)
+        ok++
+      } catch { continue }
+    }
+
+    if (ok === 0) {
+      alert('Nenhum PDF encontrado para download.')
+      setBaixandoZip(false)
+      setProgressoZip('')
+      return
+    }
+
+    setProgressoZip('Compactando...')
+    const blob = await zip.generateAsync({ type: 'blob' })
+    const label = filtroCompetencia !== 'todas' ? filtroCompetencia.replace('/', '-') : 'DSs'
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `AGOS_${label}_${ok}DSs.zip`
+    a.click()
+    URL.revokeObjectURL(a.href)
+
+    setBaixandoZip(false)
+    setProgressoZip('')
+  }
+
   const total = dsFiltradas.length
   const aprovadas = dsFiltradas.filter(d => d.status === 'Aprovada').length
   const aguardando = dsFiltradas.filter(d => d.status === 'Aguardando aprovação da obra').length
@@ -263,6 +367,31 @@ export default function ClientePage() {
           </select>
         </div>
 
+        {/* Barra de seleção em massa */}
+        {dsFiltradas.length > 0 && (
+          <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-4 py-3 mb-3 gap-3 flex-wrap">
+            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer select-none" onClick={e => e.stopPropagation()}>
+              <input type="checkbox" checked={todasSelecionadas} onChange={toggleSelecionarTodas} className="w-4 h-4 accent-[#8BAB3E]" />
+              {todasSelecionadas ? 'Desmarcar todas' : `Selecionar todas (${dsFiltradas.length})`}
+            </label>
+            {selecionadas.size > 0 && (
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-sm font-medium text-gray-700">{selecionadas.size} selecionada{selecionadas.size > 1 ? 's' : ''}</span>
+                <button
+                  onClick={() => baixarZip(Array.from(selecionadas))}
+                  disabled={baixandoZip}
+                  className="border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors"
+                >
+                  {baixandoZip ? progressoZip : `↓ Baixar PDF${selecionadas.size > 1 ? 's (.zip)' : ''}`}
+                </button>
+                <button onClick={() => setSelecionadas(new Set())} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+                  Limpar seleção
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Lista */}
         <div className="flex flex-col gap-3">
           {dsFiltradas.length === 0 && (
@@ -283,6 +412,13 @@ export default function ClientePage() {
                     : 'bg-white border-gray-100'
                 }`}
               >
+                <input
+                  type="checkbox"
+                  checked={selecionadas.has(ds.id)}
+                  onChange={e => { e.stopPropagation(); toggleSelecionada(ds.id) }}
+                  onClick={e => e.stopPropagation()}
+                  className="w-4 h-4 accent-[#8BAB3E] flex-shrink-0"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-semibold text-[#111]">{ds.obra?.nome}</span>
@@ -310,6 +446,13 @@ export default function ClientePage() {
                       Aprovar
                     </button>
                   )}
+                  <button
+                    onClick={e => { e.stopPropagation(); baixarUmaDS(ds) }}
+                    title="Baixar PDF"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-300 hover:text-blue-500 hover:bg-blue-50 transition-colors"
+                  >
+                    ↓
+                  </button>
                   <span className="text-gray-300 text-lg">›</span>
                 </div>
               </div>
