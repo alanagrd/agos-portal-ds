@@ -305,7 +305,7 @@ export default function DashboardPage() {
                   ${c.destaque ? 'border-2 shadow-md ring-2 ring-[#E87722]/20' : ''}
                   ${ativo ? 'ring-2 ring-offset-1 shadow-md scale-[1.02]' : 'hover:shadow-sm hover:scale-[1.01]'}
                   ${c.bg}`}
-                style={ativo ? { ringColor: c.color, outlineColor: c.color } : {}}
+                style={ativo ? { outlineColor: c.color } : {}}
               >
                 <div className={`font-bold ${c.destaque ? 'text-4xl' : 'text-3xl'}`} style={{ color: c.color }}>{c.valor}</div>
                 <div className={`text-sm mt-1 ${c.destaque ? 'font-semibold text-[#E87722]' : 'text-gray-500'}`}>{c.label}</div>
