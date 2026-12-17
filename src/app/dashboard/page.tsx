@@ -290,23 +290,34 @@ export default function DashboardPage() {
         {/* Cards resumo */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-7">
           {[
-            { label: 'Geradas', valor: contagem('Gerada'), color: '#6b7280', bg: 'bg-white border-gray-100', destaque: false },
-            { label: 'Em análise interna', valor: contagem('Em análise interna'), color: '#b45309', bg: 'bg-white border-gray-100', destaque: false },
-            { label: 'Alteração solicitada', valor: contagem('Alteração solicitada'), color: '#E87722', bg: 'bg-orange-50 border-[#E87722]', destaque: true },
-            { label: 'Aguardando aprovação da obra', valor: contagem('Aguardando aprovação da obra'), color: '#1d4ed8', bg: 'bg-white border-gray-100', destaque: false },
-            { label: 'Aprovadas', valor: contagem('Aprovada'), color: '#8BAB3E', bg: 'bg-white border-gray-100', destaque: false },
-          ].map((c, i) => (
-            <div
-              key={i}
-              className={`rounded-xl border p-5 ${c.bg} ${c.destaque ? 'border-2 shadow-md ring-2 ring-[#E87722]/20' : ''}`}
-            >
-              <div className={`font-bold ${c.destaque ? 'text-4xl' : 'text-3xl'}`} style={{ color: c.color }}>{c.valor}</div>
-              <div className={`text-sm mt-1 ${c.destaque ? 'font-semibold text-[#E87722]' : 'text-gray-500'}`}>{c.label}</div>
-              {c.destaque && c.valor > 0 && (
-                <div className="text-xs text-[#E87722] font-medium mt-1.5">⚠ Ação necessária</div>
-              )}
-            </div>
-          ))}
+            { label: 'Geradas', valor: contagem('Gerada'), color: '#6b7280', bg: 'bg-white border-gray-100', destaque: false, statusFiltro: 'Gerada' },
+            { label: 'Em análise interna', valor: contagem('Em análise interna'), color: '#b45309', bg: 'bg-white border-gray-100', destaque: false, statusFiltro: 'Em análise interna' },
+            { label: 'Alteração solicitada', valor: contagem('Alteração solicitada'), color: '#E87722', bg: 'bg-orange-50 border-[#E87722]', destaque: true, statusFiltro: 'Alteração solicitada' },
+            { label: 'Aguardando aprovação da obra', valor: contagem('Aguardando aprovação da obra'), color: '#1d4ed8', bg: 'bg-white border-gray-100', destaque: false, statusFiltro: 'Aguardando aprovação da obra' },
+            { label: 'Aprovadas', valor: contagem('Aprovada'), color: '#8BAB3E', bg: 'bg-white border-gray-100', destaque: false, statusFiltro: 'Aprovada' },
+          ].map((c, i) => {
+            const ativo = filtroStatus === c.statusFiltro
+            return (
+              <div
+                key={i}
+                onClick={() => { setFiltroStatus(ativo ? 'todos' : c.statusFiltro); setSelecionadas(new Set()) }}
+                className={`rounded-xl border p-5 cursor-pointer transition-all select-none
+                  ${c.destaque ? 'border-2 shadow-md ring-2 ring-[#E87722]/20' : ''}
+                  ${ativo ? 'ring-2 ring-offset-1 shadow-md scale-[1.02]' : 'hover:shadow-sm hover:scale-[1.01]'}
+                  ${c.bg}`}
+                style={ativo ? { ringColor: c.color, outlineColor: c.color } : {}}
+              >
+                <div className={`font-bold ${c.destaque ? 'text-4xl' : 'text-3xl'}`} style={{ color: c.color }}>{c.valor}</div>
+                <div className={`text-sm mt-1 ${c.destaque ? 'font-semibold text-[#E87722]' : 'text-gray-500'}`}>{c.label}</div>
+                {c.destaque && c.valor > 0 && (
+                  <div className="text-xs text-[#E87722] font-medium mt-1.5">⚠ Ação necessária</div>
+                )}
+                {ativo && (
+                  <div className="text-xs font-medium mt-1.5" style={{ color: c.color }}>✕ Limpar filtro</div>
+                )}
+              </div>
+            )
+          })}
         </div>
 
         {/* Filtros + botão nova DS */}
