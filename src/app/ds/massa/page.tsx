@@ -102,7 +102,7 @@ export default function DSMassaPage() {
       // Criar DS
       const { data: novaDS, error } = await supabase
         .from('descricoes_servico')
-        .insert({ obra_id: item.obraId, mes_referencia: item.mes, status: 'Gerada', tipo: item.tipo, numero_ds: extrairNumeroDS(item.file.name) })
+        .insert({ obra_id: item.obraId, mes_referencia: item.mes, status: 'Em análise interna', tipo: item.tipo, numero_ds: extrairNumeroDS(item.file.name) })
         .select()
         .single()
 

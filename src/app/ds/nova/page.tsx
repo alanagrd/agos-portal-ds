@@ -40,7 +40,7 @@ export default function NovaDSPage() {
     // Criar DS
     const { data: novaDS, error } = await supabase
       .from('descricoes_servico')
-      .insert({ obra_id: obraId, mes_referencia: mes, status: 'Gerada', tipo, numero_ds: arquivo ? extrairNumeroDS(arquivo.name) : null })
+      .insert({ obra_id: obraId, mes_referencia: mes, status: 'Em análise interna', tipo, numero_ds: arquivo ? extrairNumeroDS(arquivo.name) : null })
       .select()
       .single()
 
